@@ -1,0 +1,441 @@
+! =============================================================================
+! WRF-System Workflow
+! Developed and maintained by Mohsen Shabani
+! Contact: shabani.mohsen@outlook.com
+! Designed for the CESGA FinisTerrae III (FT3) HPC system, Galicia, Spain.
+!
+! Copyright (c) 2026 Mohsen Shabani
+! SPDX-License-Identifier: MIT
+! =============================================================================
+
+&case
+ case_name = 'WTFarm-CSIC-1D',
+ run_name  = 'NC01_471_TA0-05S-NwSD-NDG-FG0',
+ ! Environment names are those in select_env.sh.
+ ! env_name -> 'baseline', 'ENE-WRF', 'ENE-WPS', 'misol'
+ !env_name = 'ENE-WRF',
+ ! Optional for a split WPS/WRF toolchain:
+  wps_env_name = 'baseline',
+  wrf_env_name = 'misol',
+ ! Used by version-aware WRF namelist validation.
+ wrf_version = '4.7.1',
+ ! Used by version-aware WPS namelist validation.
+ wps_version = '4.7.0',
+/
+
+&workflow
+ run_geogrid = .false.,
+ run_ungrib  = .false.,
+ ! Optional pressure-level reduction of selected &forcing source(s).
+ ! When true, METGRID consumes <prefix>_MOD instead of original <prefix>.
+ run_mod_levs = .false.,
+ ! For ERA5: mod_levs_sources = 'PL',
+
+ run_metgrid = .false.,
+ run_real    = .true.,
+ run_wrf     = .true.,
+
+  ! If .true., validate/generate previews only; submit no Slurm jobs.
+ dry_run     = .false.,
+
+ ! If run_geogrid=.false., the workflow first looks for geo_em files already
+ ! present in WPS_CASE. If absent, set geogrid_source_dir to another directory.
+ ! geogrid_source_dir = '/path/to/existing/geogrid/case',
+
+ ! Live WRF monitoring from the login shell.
+ monitor_wrf = .true.,
+ monitor_level = 'full',   ! 'timing' or 'full'
+ follow_stages = .true.,      ! print completion/failure of each submitted stage
+ ! Safety/recovery controls (explicit workflow behavior).
+ validate_reuse = .true.,
+ prevent_duplicate_jobs = .true.,
+ quarantine_failed_outputs = .true.,
+ archive_previous_outputs = .true.,
+/
+
+&slurm
+ account   = 'cesga_prio',
+ qos       = 'cesga_prio',
+ partition = '',
+ geogrid_array   = '',
+ ungrib_array    = '',
+ metgrid_array   = '',
+ real_array      = '',
+ wrf_array       = '',
+ geogrid_ntasks = 1,
+ geogrid_cpus_per_task = 1,
+ geogrid_mem_per_cpu = '10G',
+ geogrid_time = '01:00:00',
+ ungrib_ntasks = 1,
+ ungrib_cpus_per_task = 1,
+ ungrib_mem_per_cpu = '10G',
+ ungrib_time = '03:00:00',
+ metgrid_ntasks = 1,
+ metgrid_cpus_per_task = 1,
+ metgrid_mem_per_cpu = '10G',
+ metgrid_time = '03:00:00',
+ real_nodes = 1,
+ real_ntasks = 32,
+ real_ntasks_per_node = 32,
+ real_cpus_per_task = 1,
+ real_mem_per_cpu = '10G',
+ real_time = '02:00:00',
+ wrf_nodes = 1,
+ wrf_ntasks = 48,
+ wrf_ntasks_per_node = 48,
+ wrf_cpus_per_task = 1,
+ wrf_mem_per_cpu = '10G',
+ wrf_time = '24:00:00',
+/
+
+! ----------------------------------------------------------------------------
+! External meteorological forcing.
+! sources may contain one stream (GFS) or several streams (e.g. PL, SFC).
+! fg_name is derived automatically from the source prefixes.
+! ----------------------------------------------------------------------------
+&forcing
+ type = 'ERA5',
+ forcing_dir = '/mnt/netapp1/RES_THOR_EE/ERA5_DATA/{YYYY}/',
+ sources = 'PL', 'SFC',
+/
+
+&forcing_PL
+ prefix = 'PL',
+ file_pattern = 'ERA5_pl_{YYYY}-{MM}-{DD}.grib',
+ vtable = 'Vtable.ERA-interim.pl',
+/
+
+&forcing_SFC
+ prefix = 'SFC',
+ file_pattern = 'ERA5_sf_{YYYY}-{MM}-{DD}.grib',
+ vtable = 'Vtable.ERA-interim.pl',
+/
+
+! ----------------------------------------------------------------------------
+! Shared WPS/WRF domain and timing information.
+!
+! Important:
+!   parent_id follows the WPS convention here: d01 parent_id=1.
+!   When generating namelist.input, the workflow converts d01 parent_id to 0,
+!   which is the WRF convention.
+!
+! dx/dy are single-entry parent-grid spacings in both WPS and WRF.
+! Nested spacing is derived from parent_grid_ratio.
+! ----------------------------------------------------------------------------
+&wps_time
+ start_date = '2025-01-01_00:00:00',
+ end_date   = '2025-01-08_00:00:00',
+ interval_seconds = 3600,
+/
+
+&wrf_time
+ start_date = '2025-01-01_00:00:00',
+ end_date   = '2025-01-08_00:00:00',
+/
+
+&shared
+ max_dom = 1,
+
+
+ parent_id         = 1,
+ parent_grid_ratio = 1,
+ i_parent_start    = 1,
+ j_parent_start    = 1,
+ e_we              = 274,
+ e_sn              = 313,
+ dx = 3000,
+ dy = 3000,
+/
+
+&wps_share
+ wrf_core = 'ARW',
+ io_form_geogrid = 2,
+/
+
+&wps_geogrid
+geog_data_res = 'default',
+ map_proj   = 'mercator',
+ ref_lat    = 43.071,
+ ref_lon    = -8.995,
+ truelat1   = 43.071,
+ truelat2   = 0.0,
+ stand_lon  = -8.995,
+ ref_x      = 137.0,
+ ref_y      = 156.5,
+/
+
+
+! ----------------------------------------------------------------------------
+! Native WPS groups. Only explicit WPS choices are placed here.
+! Paths to WPS_GEOG and WPS tables come from the sourced CESGA environment.
+! ----------------------------------------------------------------------------
+&wps_ungrib
+ out_format = 'WPS',
+ ! prefix is assigend in the Forcing part  by workflow
+/
+
+&wps_metgrid
+ io_form_metgrid = 2,
+ ! fg_name is taken from the Forcing part by workflow
+/
+
+&wps_mod_levs
+ press_pa = 201300 , 200100 , 100000 ,
+             95000 ,  90000 ,
+             85000 ,  80000 ,
+             75000 ,  70000 ,
+             65000 ,  60000 ,
+             55000 ,  50000 ,
+             45000 ,  40000 ,
+             35000 ,  30000 ,
+             25000 ,  20000 ,
+             15000 ,  10000 ,
+              5000 ,   1000
+ /
+! ----------------------------------------------------------------------------
+! Native WRF groups. run_days/start_year/etc. are derived from &shared dates.
+! num_metgrid_levels and num_metgrid_soil_levels are read from met_em metadata.
+! ---------------------------------------------------------------------------
+&wrf_time_control
+ input_from_file = .true., 
+ history_interval   = 60, 
+ frames_per_outfile = 1,
+ restart = .false.,
+ restart_interval = 720,
+ io_form_history = 2,
+ io_form_restart = 2,
+ io_form_input = 2,
+ io_form_boundary = 2,
+ io_form_auxinput2 = 2,
+ io_form_auxinput4 = 2,
+ auxinput4_inname = 'wrflowinp_d<domain>',
+ !auxinput4_interval = 360,                  ! wrf version: 4.4.3
+ auxinput4_interval = 360,           ! wrf version: 4.7.1
+ debug_level = 0,
+ output_diagnostics                  = 0,
+ iofields_filename        = 'remove_vars.txt',
+ auxhist3_outname  = 'olamur_d<domain>_<date>',
+ auxhist3_interval = 360,
+ frames_per_auxhist3                 = 1,
+ io_form_auxhist3                    = 2,
+ ignore_iofields_warning             = .true.,
+ use_netcdf_classic = .true.,
+ nocolons = .false.,
+/
+
+&wrf_domains
+ time_step = 5,
+ time_step_fract_num      = 0,
+ time_step_fract_den      = 1,
+ e_vert = 50,
+ p_top_requested = 1000,
+ !auto_levels_opt = 2,
+ !dzbot = 45.,
+ !dzstretch_s = 1.10,
+ !dzstretch_u = 1.20,
+ !max_dz = 2000.,
+ eta_levels =
+                1.000000, 0.997000, 0.994000, 0.991000, 0.988000,
+                0.985000, 0.982000, 0.979000, 0.976000, 0.973000,
+                0.970000, 0.967000, 0.964000, 0.961000, 0.958000,
+                0.955000, 0.952000, 0.949000, 0.946000, 0.943000,
+                0.940000, 0.937000, 0.934000, 0.931000, 0.928000,
+                0.920000, 0.910000, 0.900000, 0.880000, 0.850000,
+                0.820000, 0.780000, 0.740000, 0.700000, 0.650000,
+                0.600000, 0.550000, 0.500000, 0.450000, 0.400000,
+                0.350000, 0.300000, 0.250000, 0.200000, 0.150000,
+                0.100000, 0.070000, 0.040000, 0.020000, 0.000000,
+ 
+ sfcp_to_sfcp = .true.,
+ parent_time_step_ratio = 1,
+ feedback = 1,
+ smooth_option = 0,
+ !use_adaptive_time_step = .false.,
+ !step_to_output_time = .true.,
+ !target_cfl = 1.2, 1.2,
+ !target_hcfl = 0.84, 0.84,
+ !max_step_increase_pct = 5, 51,
+ !starting_time_step = 15, 5,
+ !max_time_step = -1, -1,
+ !min_time_step = 5, 1,
+ !adaptation_domain = 2,
+/
+
+&wrf_physics
+ ! Microphysics
+ mp_physics         = 8,
+ grav_settling      = 0,  ! Optional fog deposition (initially disabled)
+ 
+ ! Cumulus
+ cu_physics               = 0,  ! test alos with 0, 0, 0,
+ cudt                     = 5,
+ 
+ ! Planetary boundary layer
+ bl_pbl_physics           = 5,
+ bldt                     = 0,
+ 
+ ! Surface layer and land surface
+ sf_sfclay_physics        = 5,
+ sf_surface_physics       = 2,
+ sf_surface_mosaic = 0,		!set to =1 to use mosaic landuse categories for Noah LSM	
+ 
+ ! Radiation
+ ra_lw_physics            = 4,
+ ra_sw_physics            = 4,
+ radt                     = 10,
+ ! Topographic radiation
+ slope_rad                = 1,
+ ! Optional terrain effects (initially disabled)
+ topo_shading       = 0,
+ shadlen 			= 25000.,			!maximum length (in m) of orographic shadow ; only works when topo_shading=1
+ 
+ ! Urban physics
+ sf_urban_physics         = 0,
+
+ ! Surface and clouds
+ isfflx                   = 1,
+ ifsnow                   = 1,
+ icloud                   = 1,  !check optiion 3
+ surface_input_source     = 1,
+ num_soil_layers          = 4,
+ num_land_cat             = 21,
+
+ ! Diagnostics
+ do_radar_ref             = 1,
+ ! Sea surface temperature
+ sst_update               = 1,
+ 
+ tke_budget              = 1,       !versions |old: 4.3.3 (bl_mynn_tkebudget), new: 4.7.1 (¨tke_budget") 
+ !bl_mynn_tkebudget       = 1, 1,     !versions |old: 4.3.3 (bl_mynn_tkebudget), new: 4.7.1 (¨tke_budget") 
+ bl_mynn_tkeadvect       = .false.,  ! test also with .true., .true., .true.,
+
+! MYNN cloud and turbulence supplementary options (defualt)
+ icloud_bl          = 1,
+ bl_mynn_cloudmix   = 1,
+ bl_mynn_mixlength  = 1,
+ bl_mynn_cloudpdf   = 2,
+ bl_mynn_edmf     = 1,
+ 
+! Ali Karim and new version(has diffrent option)
+ windfarm_opt            = 0,    	! [0]: no turbines, 1: Fitch, 2: Abkar, 3:Volker, 4: Redfern, 5: Pan
+ windfarm_tke_factor     = 0.25,   ! To be multipled by the calculated TKE coefficient 
+ !use_ec    			 = 1,     1, 	! Apply energy correction?
+ !dc_turb                 = 0,     0,	! Disconnect the feedback from turbines to mesoscale field
+ !turbine_cell            = 1,     1,    !in the Ali version! Which function to choose grid cell containing the turbine [1]: NINT, 2:FLOOR 
+
+ ! Land-surface vegetation and albedo (defualt)
+ !usemonalb          = .false.,
+ !rdlai2d            = .false.,
+ /
+
+&wrf_fdda
+ ! Spectral nudging: parent domain only  (defulat value:1, so for the next options for spectral2 and normal has diffrent meaning)
+ grid_fdda                = 0,
+ gfdda_inname             = 'wrffdda_d<domain>',
+
+ ! Nudging duration and input interval
+ gfdda_end_h              = 99999,
+ gfdda_interval_m         = 60,
+
+ ! Nudging calculation
+ fgdt                     = 0, 
+ fgdtzero                 = 0,
+
+ ! Disable nudging inside the PBL (1: No nudging; 0: nuding)
+ if_no_pbl_nudging_uv     = 1,
+ if_no_pbl_nudging_t      = 1,
+ if_no_pbl_nudging_ph     = 1,
+
+ ! Vertical restrictions and transition
+ if_zfac_uv               = 1,
+ k_zfac_uv                = 10,
+ dk_zfac_uv               = 5,
+
+ if_zfac_t                = 1,
+ k_zfac_t                 = 10,
+ dk_zfac_t                = 5,
+
+ if_zfac_ph               = 1,
+ k_zfac_ph                = 10,
+ dk_zfac_ph               = 5,
+
+ ! Nudging coefficients
+ guv                      = 0.0003,
+ gt                       = 0.0003,
+ gph                      = 0.0003,
+
+ ! Spectral wavelengths
+ xwavenum                 = 2,
+ ywavenum                 = 2,
+
+ ! End-of-nudging ramp
+ if_ramping               = 0,
+ dtramp_min               = 60,
+
+ ! NetCDF
+ io_form_gfdda            = 2,
+/
+
+&wrf_dynamics
+ ! Time integration
+ rk_ord             = 3,
+
+ ! Hybrid vertical coordinate
+ hybrid_opt         = 2,
+ etac				= 0.2,      ! znw(k) < etac, eta surfaces are isobaric, 0.2 is a good default (Pa/Pa)
+
+ ! Numerical stability and acoustic-wave damping
+ epssm   = 0.1,			! time off-centering for vertical sound waves
+ smdiv   = 0.1,			! divergence damping (0.1 is typical)
+ emdiv   = 0.01,		! external-mode filter coef for mass coordinate model
+
+ ! Vertical velocity damping
+ w_damping          = 0,
+
+ ! Turbulence and diffusion
+ diff_opt           = 2,   ! better than 1, it consider complexity of terrain.
+ km_opt             = 4,
+
+ ! Sixth-order numerical diffusion (default value  diff_6th_opt= 0 and diff_6th_factor= 0.12)
+ diff_6th_opt       = 0,
+ diff_6th_factor    = 0.12,
+
+ ! Reference atmospheric temperature
+ base_temp          = 290.,
+
+ ! Upper-level gravity-wave damping
+ damp_opt           = 3,
+ zdamp              = 5000.,
+ dampcoef           = 0.2,
+
+ ! Explicit diffusion coefficients (khdif use the km_opt=4; kvdif use PBL )
+ khdif              = 0.01, 
+ kvdif              = 0.,
+
+ ! Nonhydrostatic dynamics
+ non_hydrostatic    = .true.,
+
+ ! Moisture and scalar advection
+ moist_adv_opt      = 1,
+ scalar_adv_opt     = 1,
+
+ ! Subgrid orographic gravity-wave drag
+ gwd_opt            = 0,
+/
+
+&wrf_bdy_control
+ specified      = .true., 
+ nested         = .false.,
+
+ spec_bdy_width = 5,
+ spec_zone      = 1,
+ relax_zone     = 4,
+/
+
+&wrf_grib2
+/
+
+&wrf_namelist_quilt
+ nio_tasks_per_group = 0, ! default value is 0: no quilting; > 0 quilting I/O
+ nio_groups = 1,			! default 1. May be set to higher value for nesting IO or history and restart IO
+/
