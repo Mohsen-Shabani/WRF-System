@@ -1,0 +1,13 @@
+# =============================================================================
+# WRF-System Workflow
+# Developed and maintained by Mohsen Shabani
+# Contact: shabani.mohsen@outlook.com
+# Designed for the CESGA FinisTerrae III (FT3) HPC system, Galicia, Spain.
+#
+# Copyright (c) 2026 Mohsen Shabani
+# SPDX-License-Identifier: MIT
+# =============================================================================
+
+__pycache__/
+*.py[cod]
+.pytest_cache/

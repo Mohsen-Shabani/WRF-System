@@ -1,0 +1,280 @@
+! =============================================================================
+! WRF-System Workflow
+! Developed and maintained by Mohsen Shabani
+! Contact: shabani.mohsen@outlook.com
+! Designed for the CESGA FinisTerrae III (FT3) HPC system, Galicia, Spain.
+!
+! Copyright (c) 2026 Mohsen Shabani
+! SPDX-License-Identifier: MIT
+! =============================================================================
+
+! ============================================================================
+! WRF/WPS CASE CONFIGURATION
+! Example: the successfully tested 1-domain GFS baseline case.
+!
+! This file is NOT read directly by WRF or WPS.
+! run_case.sh validates it and generates the real namelist.wps / namelist.input.
+!
+! Rules:
+!   - scientific/model choices are explicit here;
+!   - values shared by WPS and WRF are defined once in &shared;
+!   - derived values are NOT duplicated here;
+!   - shell expressions such as ${...} are not used here.
+!   - native &wps_* variables are validated against lib/wps_namelist_variables.csv;
+!   - native &wrf_* variables are validated against lib/wrf_namelist_variables.csv;
+!   - only native variables explicitly present here are written to generated namelists.
+! ============================================================================
+
+! Optional: env_name = 'baseline' (place inside &case for per-run selection)
+&case
+ ! case_name identifies the WPS case (domain + dates + forcing).
+ ! run_name identifies the WRF experiment using that WPS case.
+ ! Change case_name when WPS-defining inputs change; use a new run_name for a new WRF experiment.
+ case_name = 'baseline_GFS_20260912',
+ run_name  = 'CTRL',
+ ! Used by version-aware WRF namelist validation.
+ wrf_version = '4.7.1',
+ wps_version = '4.7.0',
+/
+
+&workflow
+ run_geogrid = .true.,
+ run_ungrib  = .true.,
+ ! Optional pressure-level reduction of selected &forcing source(s).
+ ! When true, METGRID consumes <prefix>_MOD instead of original <prefix>.
+ run_mod_levs = .false.,
+ ! For ERA5: mod_levs_sources = 'PL',
+
+ run_metgrid = .true.,
+ run_real    = .true.,
+ run_wrf     = .true.,
+
+ ! If .true., validate/generate previews only; submit no Slurm jobs.
+ dry_run = .false.,
+
+ ! If run_geogrid=.false., the workflow first looks for geo_em files already
+ ! present in WPS_CASE. If absent, set geogrid_source_dir to another directory.
+ ! geogrid_source_dir = '/path/to/existing/geogrid/case',
+
+ ! Live WRF monitoring from the login shell.
+ monitor_wrf   = .true.,
+ monitor_level = 'timing',   ! 'timing' or 'full'
+ follow_stages = .true.,      ! print completion/failure of each submitted stage
+ ! Safety/recovery controls (explicit workflow behavior).
+ validate_reuse = .true.,
+ prevent_duplicate_jobs = .true.,
+ quarantine_failed_outputs = .true.,
+ archive_previous_outputs = .true.,
+/
+
+&slurm
+ ! Leave account/qos as empty strings if no special allocation should be used.
+ account   = 'cesga',
+ qos       = '',
+ partition = '',
+ geogrid_array   = '',
+ ungrib_array    = '',
+ metgrid_array   = '',
+ real_array      = '',
+ wrf_array       = '',
+
+ geogrid_ntasks = 1,
+ geogrid_cpus_per_task = 1,
+ geogrid_mem_per_cpu  = '10G',
+ geogrid_time = '00:30:00',
+
+ ungrib_ntasks = 1,
+ ungrib_cpus_per_task = 1,
+ ungrib_mem_per_cpu  = '10G',
+ ungrib_time = '01:00:00',
+
+ ! Optional stage uses one serial task and a separate walltime.
+ mod_levs_ntasks = 1,
+ mod_levs_cpus_per_task = 1,
+ mod_levs_mem_per_cpu = '2G',
+ mod_levs_time = '02:00:00',
+
+ metgrid_ntasks = 1,
+ metgrid_cpus_per_task = 1,
+ metgrid_mem_per_cpu  = '10G',
+ metgrid_time = '01:00:00',
+
+ real_ntasks = 4,
+ real_cpus_per_task = 1,
+ real_mem_per_cpu  = '2G',
+ real_time = '00:15:00',
+
+ wrf_ntasks = 4,
+ wrf_cpus_per_task = 1,
+ wrf_mem_per_cpu  = '2G',
+ wrf_time = '00:30:00',
+/
+
+! ----------------------------------------------------------------------------
+! External meteorological forcing.
+! sources may contain one stream (GFS) or several streams (e.g. PL, SFC).
+! fg_name is derived automatically from the source prefixes.
+! ----------------------------------------------------------------------------
+&forcing
+ type = 'GFS',
+ forcing_dir = '/mnt/lustre/scratch/nlsas/home/cesga/mshabani/WRF-System-Storage/forcing/GFS/20260912_00',
+ sources = 'GFS',
+/
+
+&forcing_GFS
+ prefix = 'GFS',
+ file_pattern = 'gfs.t00z.pgrb2.0p25.f*',
+ vtable = 'Vtable.GFS',
+/
+
+! ----------------------------------------------------------------------------
+! Shared WPS/WRF domain and timing information.
+!
+! Important:
+!   parent_id follows the WPS convention here: d01 parent_id=1.
+!   When generating namelist.input, the workflow converts d01 parent_id to 0,
+!   which is the WRF convention.
+!
+! dx/dy are single-entry parent-grid spacings in both WPS and WRF.
+! Nested spacing is derived from parent_grid_ratio.
+! ----------------------------------------------------------------------------
+&wps_time
+ start_date = '2026-09-12_00:00:00',
+ end_date   = '2026-09-12_06:00:00',
+ interval_seconds = 21600,
+/
+
+&wrf_time
+ start_date = '2026-09-12_00:00:00',
+ end_date   = '2026-09-12_06:00:00',
+/
+
+&shared
+ max_dom = 1,
+
+
+ parent_id         = 1,
+ parent_grid_ratio = 1,
+ i_parent_start    = 1,
+ j_parent_start    = 1,
+
+ e_we = 101,
+ e_sn = 101,
+
+ dx = 9000,
+ dy = 9000,
+/
+
+! ----------------------------------------------------------------------------
+! Native WPS groups. Only explicit WPS choices are placed here.
+! Paths to WPS_GEOG and WPS tables come from the sourced CESGA environment.
+! ----------------------------------------------------------------------------
+&wps_share
+ wrf_core = 'ARW',
+ io_form_geogrid = 2,
+/
+
+&wps_geogrid
+ geog_data_res = 'default',
+ map_proj = 'lambert',
+ ref_lat   = 42.8,
+ ref_lon   = -8.5,
+ truelat1  = 40.0,
+ truelat2  = 45.0,
+ stand_lon = -8.5,
+/
+
+&wps_ungrib
+ out_format = 'WPS',
+ ! prefix is derived from each &forcing_<source> section.
+/
+
+&wps_metgrid
+ io_form_metgrid = 2,
+ ! fg_name is derived from the ordered forcing source prefixes.
+/
+
+! ----------------------------------------------------------------------------
+! Native WRF groups. run_days/start_year/etc. are derived from &shared dates.
+! num_metgrid_levels and num_metgrid_soil_levels are read from met_em metadata.
+! ----------------------------------------------------------------------------
+&wrf_time_control
+ input_from_file    = .true.,
+ history_interval   = 60,
+ frames_per_outfile = 1,
+ restart             = .false.,
+ restart_interval    = 7200,
+ io_form_history     = 2,
+ io_form_restart     = 2,
+ io_form_input       = 2,
+ io_form_boundary    = 2,
+/
+
+&wrf_domains
+ time_step       = 54,
+ e_vert          = 48,
+ p_top_requested = 5000,
+ parent_time_step_ratio = 1,
+ feedback      = 0,
+ smooth_option = 0,
+/
+
+&wrf_physics
+ physics_suite = 'CONUS',
+ mp_physics          = -1,
+ cu_physics          = -1,
+ ra_lw_physics       = -1,
+ ra_sw_physics       = -1,
+ bl_pbl_physics      = -1,
+ sf_sfclay_physics   = -1,
+ sf_surface_physics  = -1,
+ radt = 15,
+ bldt = 0,
+ cudt = 0,
+ icloud = 1,
+ num_land_cat = 21,
+/
+
+&wrf_fdda
+/
+
+&wrf_dynamics
+ hybrid_opt = 2,
+ w_damping = 0,
+ diff_opt = 2,
+ km_opt = 4,
+ diff_6th_opt = 0,
+ diff_6th_factor = 0.12,
+ base_temp = 290.,
+ damp_opt = 3,
+ zdamp = 5000.,
+ dampcoef = 0.2,
+ khdif = 0,
+ kvdif = 0,
+ non_hydrostatic = .true.,
+ moist_adv_opt = 1,
+ scalar_adv_opt = 1,
+/
+
+&wrf_bdy_control
+ spec_bdy_width = 5,
+ specified = .true.,
+/
+
+! Optional WRF-Solar diagnostics. Uncomment this section when desired.
+! &wrf_diags
+!  solar_diagnostics = 1,
+! /
+
+&wrf_grib2
+/
+
+&wrf_namelist_quilt
+ nio_tasks_per_group = 0,
+ nio_groups = 1,
+/
+
+! Future MISOL-specific sections can be added later, for example:
+! &misol_pv
+!  ...
+! /
