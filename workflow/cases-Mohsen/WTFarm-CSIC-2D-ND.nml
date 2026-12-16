@@ -24,16 +24,16 @@
 /
 
 &workflow
- run_geogrid = .true.,
- run_ungrib  = .true.,
+ run_geogrid = .false.,
+ run_ungrib  = .false.,
  ! Optional pressure-level reduction of selected &forcing source(s).
  ! When true, METGRID consumes <prefix>_MOD instead of original <prefix>.
  run_mod_levs = .false.,
  ! For ERA5: mod_levs_sources = 'PL',
 
- run_metgrid = .true.,
- run_real    = .false.,
- run_wrf     = .false.,
+ run_metgrid = .false.,
+ run_real    = .true.,
+ run_wrf     = .true.,
 
   ! If .true., validate/generate previews only; submit no Slurm jobs.
  dry_run     = .false.,
@@ -75,17 +75,17 @@
  metgrid_mem_per_cpu = '10G',
  metgrid_time = '24:00:00',
  real_nodes = 1,
- real_ntasks = 30,
- real_ntasks_per_node = 30,
+ real_ntasks = 60,
+ real_ntasks_per_node = 60,
  real_cpus_per_task = 1,
  real_mem_per_cpu = '10G',
- real_time = '8:00:00',
- wrf_nodes = 1,
- wrf_ntasks = 30,
- wrf_ntasks_per_node = 30,
+ real_time = '24:00:00',
+ wrf_nodes = 10,
+ wrf_ntasks = 600,
+ wrf_ntasks_per_node = 60,
  wrf_cpus_per_task = 1,
  wrf_mem_per_cpu = '5G',
- wrf_time = '8:00:00',
+ wrf_time = '192:00:00',
 /
 
 ! ----------------------------------------------------------------------------
