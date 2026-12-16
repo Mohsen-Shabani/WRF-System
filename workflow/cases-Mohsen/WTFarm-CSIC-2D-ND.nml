@@ -9,13 +9,13 @@
 ! =============================================================================
 
 &case
- case_name = 'WTFarm-CSIC-2D-ND-1day',
+ case_name = 'WTFarm-CSIC-2D-ND-30day-METEOTBL',
  run_name  = 'NCW01-471-NwSD-FB0-NDG60min-FG3',
  ! Environment names are those in select_env.sh.
  ! env_name -> 'baseline', 'ENE-WRF', 'ENE-WPS', 'misol'
  !env_name = 'ENE-WRF',
  ! Optional for a split WPS/WRF toolchain:
-  wps_env_name = 'baseline',
+  wps_env_name = 'misol',
   wrf_env_name = 'misol',
  ! Used by version-aware WRF namelist validation.
  wrf_version = '4.7.1',
@@ -32,8 +32,8 @@
  ! For ERA5: mod_levs_sources = 'PL',
 
  run_metgrid = .true.,
- run_real    = .true.,
- run_wrf     = .true.,
+ run_real    = .false.,
+ run_wrf     = .false.,
 
   ! If .true., validate/generate previews only; submit no Slurm jobs.
  dry_run     = .false.,
@@ -124,13 +124,13 @@
 ! ----------------------------------------------------------------------------
 &wps_time
  start_date = '2025-01-01_00:00:00',
- end_date   = '2025-01-02_00:00:00',
+ end_date   = '2025-02-01_00:00:00',
  interval_seconds = 3600,
 /
 
 &wrf_time
  start_date = '2025-01-01_00:00:00',
- end_date   = '2025-01-02_00:00:00',
+ end_date   = '2025-02-01_00:00:00',
 /
 
 &shared

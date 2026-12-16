@@ -62,9 +62,13 @@ workflow/
 │   └── test_windfarm_reports.py
 │
 └── examples/
-    ├── case_config_ERA5_2domain.nml
-    ├── case_config_ERA5_reuse_10days.nml
-    └── case_config_WRF_Solar.nml
+    ├── WTFarm-CSIC-1D.nml
+    ├── WTFarm-CSIC-2D.nml
+    ├── ...
+    ├── remove_vars.txt
+    ├── wind-turbine-1.tbl
+    ├── windturbines.txt
+    └── ...
 ```
 
 The workflow files are small and should remain in HOME.
@@ -308,7 +312,7 @@ mkdir -p cases
 Example of moving a case file into the workflow:
 
 ```bash
-cp ./examples/case_config_ERA5_2domain.nml ./cases/my_case.nml
+cp ./examples/WTFarm-CSIC-1D.nml ./cases_name/my_case.nml
 ```
 
 A new case is then referenced as:
@@ -629,7 +633,6 @@ For the example above, a full-month WPS case contains 745 hourly timestamps per 
 
 The controller checks the successful METGRID record, its unchanged WPS fingerprint/software identity, and every required `met_em` file in the requested WRF subset. The WPS fingerprints do not depend on the WRF time or run name. REAL/WRF fingerprints do depend on them. The original forcing files are not accessed by this reuse preflight or dry-run. Forcing metadata must remain in the configuration so provenance can be matched. Changing the WPS preparation interval/period itself requires a compatible WPS case or rerunning the affected stages. A new WRF period requires REAL again unless compatible initial/boundary data already exist. No automatic WRF restart or table management is performed.
 
-`examples/case_config_ERA5_2domain.nml` and `examples/case_config_ERA5_reuse_10days.nml` illustrate the same WPS case and two WRF experiments. The examples start in dry-run mode; first configure real directories and execute the full WPS case, then use the subset example. Draft-development artifacts with older fingerprints/time layouts are not automatically trusted as initial-release outputs; rerun WPS or use the documented adoption process only with verified, matching first-release provenance.
 
 ## Automatic forcing selection
 
@@ -667,9 +670,9 @@ Date templates expand using the calendar (including leap years, month/year chang
 Inspect file selection and time counts without running the model:
 
 ```bash
-python3 lib/config_tool.py forcing-files examples/case_config_ERA5_2domain.nml PL
-python3 lib/config_tool.py expected-count examples/case_config_ERA5_reuse_10days.nml wps
-python3 lib/config_tool.py expected-count examples/case_config_ERA5_reuse_10days.nml wrf
+python3 lib/config_tool.py forcing-files examples/WTFarm-CSIC-1D.nml PL
+python3 lib/config_tool.py expected-count examples/WTFarm-CSIC-1D.nml wps
+python3 lib/config_tool.py expected-count examples/cWTFarm-CSIC-1D.nml wrf
 ```
 
 ## Run manifest and provenance
