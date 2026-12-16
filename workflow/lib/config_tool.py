@@ -583,34 +583,34 @@ def validate(groups, config_path=None) -> int:
             else:
                 r.ok('CONFIG', 'IDENTIFIER', f'{key} = {value}')
 
-    # Validate environment names dynamically using select_env.sh.
-    # select_env.sh is the single source of truth for environment names.
+        # Validate environment names dynamically using select_env.sh.
+        # select_env.sh is the single source of truth for environment names.
 
-    selector = Path(__file__).resolve().parent.parent / 'select_env.sh'
+        selector = Path(__file__).resolve().parent.parent / 'select_env.sh'
 
-    for key in ('env_name', 'wps_env_name', 'wrf_env_name'):
-        if raw(groups, 'case', key) is not None:
-            value = scalar(groups, 'case', key, '')
+        for key in ('env_name', 'wps_env_name', 'wrf_env_name'):
+            if raw(groups, 'case', key) is not None:
+                value = scalar(groups, 'case', key, '')
 
-            try:
-                result = subprocess.run(
-                    ['bash', str(selector), '--path', value],
-                    capture_output=True,
-                    text=True,
-                    check=False
-                )
-            except OSError as exc:
-                r.fail('CONFIG', 'ENVIRONMENT',
-                    f'Cannot execute environment selector: {exc}')
-                continue
+                try:
+                    result = subprocess.run(
+                        ['bash', str(selector), '--path', value],
+                        capture_output=True,
+                        text=True,
+                        check=False
+                    )
+                except OSError as exc:
+                    r.fail('CONFIG', 'ENVIRONMENT',
+                        f'Cannot execute environment selector: {exc}')
+                    continue
 
-            if result.returncode != 0 or not result.stdout.strip():
-                r.fail('CONFIG', 'ENVIRONMENT',
-                    f'&case / {key}: unknown or unresolved environment {value!r}. '
-                    f'Check select_env.sh. {result.stderr.strip()}')
-            else:
-                r.ok('CONFIG', 'ENVIRONMENT',
-                    f'{key} = {value}')
+                if result.returncode != 0 or not result.stdout.strip():
+                    r.fail('CONFIG', 'ENVIRONMENT',
+                        f'&case / {key}: unknown or unresolved environment {value!r}. '
+                        f'Check select_env.sh. {result.stderr.strip()}')
+                else:
+                    r.ok('CONFIG', 'ENVIRONMENT',
+                        f'{key} = {value}')
 
         wrf_version = scalar(groups, 'case', 'wrf_version', '')
         if not wrf_version:
